@@ -48,7 +48,7 @@
 
 | # | Sev | Issue | Notes |
 |---|-----|--------|--------|
-| C1 | P1 | **Dex/console NodePorts vs API VIP** | VIP `192.168.200.5` typically fronts **:6443 only**. Console `:30443` and Dex `:32056` are per-node. Issuer/redirect correctly use a node InternalIP; set `ClusterOIDC.spec.issuerURL` explicitly if you front Dex on a VIP/LB. |
+| C1 | P1 | **Dex/console NodePorts vs API VIP** | VIP `192.168.200.5` typically fronts **:6443 only**. Console `:30443` and Dex `:32056` are per-node. Set `ClusterOIDC.spec.issuerURL` to the LAN/DNAT front and create `kube-system/kubeops-extra-public-ips` (`ips: <lan-ip>`) so redirects/cookies include that host. |
 | C2 | P1 | **KubeVirt on FCOS VMs** | Needs nested virtualization (`/dev/kvm`) on the hypervisor; without it VMs stay scheduling/failed. Platform sets `useEmulation` optionally — confirm for lab. |
 | C3 | P1 | **NFS client helpers** | NFS provisioner uses in-pod NFS mounts; FCOS nodes may need `nfs-utils` (rpm-ostree) for kernel NFS client behavior depending on CRI-O/kernel path. Validate before NFS addon UAT. |
 | C4 | P2 | **SELinux + privileged addons** | Ceph / KubeVirt namespaces use PSA `privileged`. Usually OK on FCOS; watch AVC denials if custom policies. |

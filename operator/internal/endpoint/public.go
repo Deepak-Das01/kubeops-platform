@@ -84,7 +84,32 @@ func PreferredPublicIP(ctx context.Context, c client.Client) string {
 	return ips[0]
 }
 
-// AllPublicIPs is VIP (if any) plus all Ready node InternalIPs (deduped, VIP first).
+// ExtraPublicIPs reads optional host/LAN IPs from ConfigMap
+// kube-system/kubeops-extra-public-ips key "ips" (comma or newline separated).
+// Use this for hypervisor/LAN addresses (e.g. 192.168.222.142) that front
+// NodePorts via DNAT so Dex/oauth2-proxy cookie + redirect URLs match the browser.
+func ExtraPublicIPs(ctx context.Context, c client.Client) []string {
+	cm := &corev1.ConfigMap{}
+	if err := c.Get(ctx, client.ObjectKey{Namespace: "kube-system", Name: "kubeops-extra-public-ips"}, cm); err != nil {
+		return nil
+	}
+	raw := cm.Data["ips"]
+	if raw == "" {
+		raw = cm.Data["ips.csv"]
+	}
+	var out []string
+	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == '\n' || r == ' ' || r == '\t' || r == ';'
+	}) {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// AllPublicIPs is extra public IPs (if any), VIP (if any), plus Ready node InternalIPs (deduped).
 func AllPublicIPs(ctx context.Context, c client.Client) []string {
 	seen := map[string]struct{}{}
 	var out []string
@@ -97,6 +122,9 @@ func AllPublicIPs(ctx context.Context, c client.Client) []string {
 		}
 		seen[ip] = struct{}{}
 		out = append(out, ip)
+	}
+	for _, ip := range ExtraPublicIPs(ctx, c) {
+		add(ip)
 	}
 	add(ControlPlaneEndpointHost(ctx, c))
 	for _, ip := range NodeInternalIPs(ctx, c) {

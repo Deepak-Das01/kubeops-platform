@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math/big"
+	"net/url"
 	"strings"
 	"time"
 
@@ -80,6 +81,21 @@ func (r *ClusterOIDCReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		issuer = fmt.Sprintf("http://dex.%s.svc:5556/dex", co.Spec.Namespace)
 	}
 	redirectHosts := endpoint.AllPublicIPs(ctx, r.Client)
+	// Prefer hostname from explicit issuerURL (LAN/DNAT front) first in redirects + oauth2 secret.
+	if issuer != "" {
+		if u, err := url.Parse(issuer); err == nil {
+			if h := u.Hostname(); h != "" {
+				filtered := make([]string, 0, len(redirectHosts)+1)
+				filtered = append(filtered, h)
+				for _, existing := range redirectHosts {
+					if existing != h {
+						filtered = append(filtered, existing)
+					}
+				}
+				redirectHosts = filtered
+			}
+		}
+	}
 	if len(redirectHosts) == 0 && nodeIP != "" {
 		redirectHosts = []string{nodeIP}
 	}

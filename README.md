@@ -76,6 +76,22 @@ kubectl -n kubeops-authentication get secret kubeadmin-oidc-bootstrap \
 
 Use a private window if old cookies interfere. CLI stays on your existing kubeconfig.
 
+### LAN / hypervisor front (DNAT)
+
+When the browser reaches console/Dex via a **host LAN IP** (not a node InternalIP), tell the operators so oauth2-proxy cookies and Dex `redirectURIs` match:
+
+```bash
+# Extra IPs included in cookie domains + Dex redirects (comma-separated)
+kubectl -n kube-system create configmap kubeops-extra-public-ips \
+  --from-literal=ips=192.168.222.142 --dry-run=client -o yaml | kubectl apply -f -
+
+# Pin Dex issuer to the front URL (otherwise it flips among Ready node IPs)
+kubectl patch clusteroidc cluster --type=merge \
+  -p '{"spec":{"issuerURL":"http://192.168.222.142:32056/dex"}}'
+```
+
+Then open `https://<lan-ip>:30443/` (and `http://<lan-ip>:32056/dex` for Dex).
+
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `AUTH_MODE` | `oidc` | `oidc` \| `secret` \| `token` |
