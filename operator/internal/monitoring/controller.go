@@ -24,7 +24,7 @@ import (
 
 const (
 	operatorReportName = "kubeops-monitoring"
-	operatorVersion    = "1.3.0"
+	operatorVersion    = "1.3.2"
 	finalizerName      = "dashboard.ocp/monitoring"
 	defaultNamespace   = "kubeops-monitoring"
 	defaultSC          = "kubeops-nfs-storage"

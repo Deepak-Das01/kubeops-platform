@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -179,7 +180,7 @@ func (s *DiskProbeServer) probeNodeDisks(ctx context.Context, ns, nodeName strin
 			RestartPolicy: corev1.RestartPolicyNever,
 			Containers: []corev1.Container{{
 				Name:            "probe",
-				Image:           "docker.io/library/busybox:1.36",
+				Image:           images.Qualify("docker.io/library/busybox:1.36"),
 				ImagePullPolicy: corev1.PullIfNotPresent,
 				Command: []string{
 					"/bin/sh", "-c",

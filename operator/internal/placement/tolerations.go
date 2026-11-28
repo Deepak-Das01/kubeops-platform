@@ -5,12 +5,15 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
+// ControlPlaneLabel is the standard kubeadm control-plane role label.
+const ControlPlaneLabel = "node-role.kubernetes.io/control-plane"
+
 // ControlPlaneTolerations lets platform pods schedule on control-plane nodes
 // (CP-only / SNO labs and tainted masters).
 func ControlPlaneTolerations() []corev1.Toleration {
 	return []corev1.Toleration{
 		{
-			Key:      "node-role.kubernetes.io/control-plane",
+			Key:      ControlPlaneLabel,
 			Operator: corev1.TolerationOpExists,
 			Effect:   corev1.TaintEffectNoSchedule,
 		},
@@ -19,6 +22,15 @@ func ControlPlaneTolerations() []corev1.Toleration {
 			Operator: corev1.TolerationOpExists,
 			Effect:   corev1.TaintEffectNoSchedule,
 		},
+	}
+}
+
+// ControlPlaneNodeSelector pins platform control-plane services (console, Dex,
+// operators, management UIs) to controller nodes — not workers.
+func ControlPlaneNodeSelector() map[string]string {
+	return map[string]string{
+		"kubernetes.io/os": "linux",
+		ControlPlaneLabel:  "",
 	}
 }
 
@@ -32,6 +44,21 @@ func EnsureControlPlaneTolerations(spec *corev1.PodSpec) {
 			continue
 		}
 		spec.Tolerations = append(spec.Tolerations, want)
+	}
+}
+
+// EnsureControlPlanePlacement applies CP tolerations + nodeSelector so pods
+// land on controllers only (workers are left for app/DaemonSet workloads).
+func EnsureControlPlanePlacement(spec *corev1.PodSpec) {
+	if spec == nil {
+		return
+	}
+	EnsureControlPlaneTolerations(spec)
+	if spec.NodeSelector == nil {
+		spec.NodeSelector = map[string]string{}
+	}
+	for k, v := range ControlPlaneNodeSelector() {
+		spec.NodeSelector[k] = v
 	}
 }
 

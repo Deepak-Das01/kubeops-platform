@@ -1,5 +1,9 @@
 # Operators + Auth
 
+Release **v1.3.2** images: `localhost/kubeops-console:1.3.2`,
+`localhost/kubeops-authentication:1.3.2`. Console / Dex / dashboard pods use
+fully-qualified upstream images and schedule on control-plane nodes.
+
 ## Naming
 
 All product operators use the **`kubeops-`** prefix. Name = namespace. Role is `console` or `oidc`.

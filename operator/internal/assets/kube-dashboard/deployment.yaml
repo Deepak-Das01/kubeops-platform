@@ -9,8 +9,8 @@ metadata:
     app.kubernetes.io/name: kube-dashboard
     app.kubernetes.io/component: console
     app.kubernetes.io/part-of: kube-dashboard
-    app.kubernetes.io/version: "1.3.0"
-    dashboard.ocp/release: v1.3.0
+    app.kubernetes.io/version: "1.3.2"
+    dashboard.ocp/release: v1.3.2
 spec:
   replicas: 1
   selector:
@@ -21,8 +21,8 @@ spec:
       labels:
         app: kube-dashboard
         app.kubernetes.io/name: kube-dashboard
-        app.kubernetes.io/version: "1.3.0"
-        dashboard.ocp/release: v1.3.0
+        app.kubernetes.io/version: "1.3.2"
+        dashboard.ocp/release: v1.3.2
     spec:
       serviceAccountName: kubernetes-dashboard
       securityContext:
@@ -116,3 +116,11 @@ spec:
           emptyDir: {}
       nodeSelector:
         kubernetes.io/os: linux
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule

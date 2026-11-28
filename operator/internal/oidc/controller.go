@@ -40,7 +40,7 @@ const (
 	bootstrapSecretName   = "kubeadmin-oidc-bootstrap"
 	oauth2SecretName      = "oauth2-proxy-oidc"
 	operatorReportName    = "kubeops-authentication"
-	operatorVersion       = "1.3.0"
+	operatorVersion       = "1.3.2"
 )
 
 // ClusterOIDCReconciler — Dex + client secrets + RBAC (Phase C). Apiserver patch via script/host.
@@ -396,7 +396,8 @@ func (r *ClusterOIDCReconciler) ensureDex(ctx context.Context, co *dashboardv1al
 			{Name: "theme", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 			{Name: "templates", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 		}
-		placement.EnsureControlPlaneTolerations(&deploy.Spec.Template.Spec)
+		images.QualifyPodSpec(&deploy.Spec.Template.Spec)
+		placement.EnsureControlPlanePlacement(&deploy.Spec.Template.Spec)
 		return nil
 	})
 	if err != nil {

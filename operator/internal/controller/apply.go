@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -36,6 +37,7 @@ func (r *KubeDashboardReconciler) applyYAML(ctx context.Context, _ client.Object
 		if targetNS != "" {
 			rewriteNamespace(&obj, targetNS)
 		}
+		images.QualifyUnstructuredWorkloads(&obj)
 		if err := r.ensureUnstructured(ctx, &obj); err != nil {
 			return err
 		}

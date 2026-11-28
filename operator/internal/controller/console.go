@@ -322,8 +322,8 @@ func (r *KubeDashboardReconciler) ensureConsoleDeployment(ctx context.Context, k
 		}
 		deploy.Spec.Template.Spec.Containers = containers
 		deploy.Spec.Template.Spec.Volumes = vols
-		deploy.Spec.Template.Spec.NodeSelector = map[string]string{"kubernetes.io/os": "linux"}
-		placement.EnsureControlPlaneTolerations(&deploy.Spec.Template.Spec)
+		images.QualifyPodSpec(&deploy.Spec.Template.Spec)
+		placement.EnsureControlPlanePlacement(&deploy.Spec.Template.Spec)
 		return nil
 	})
 	return err
@@ -345,7 +345,6 @@ func (r *KubeDashboardReconciler) ensureMetricsScraper(ctx context.Context, kd *
 		deploy.Spec.Selector = &metav1.LabelSelector{MatchLabels: sel}
 		deploy.Spec.Template.ObjectMeta.Labels = sel
 		deploy.Spec.Template.Spec.ServiceAccountName = "kubernetes-dashboard"
-		deploy.Spec.Template.Spec.NodeSelector = map[string]string{"kubernetes.io/os": "linux"}
 		deploy.Spec.Template.Spec.SecurityContext = &corev1.PodSecurityContext{
 			SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 		}
@@ -370,7 +369,8 @@ func (r *KubeDashboardReconciler) ensureMetricsScraper(ctx context.Context, kd *
 		deploy.Spec.Template.Spec.Volumes = []corev1.Volume{{
 			Name: "tmp-volume", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
 		}}
-		placement.EnsureControlPlaneTolerations(&deploy.Spec.Template.Spec)
+		images.QualifyPodSpec(&deploy.Spec.Template.Spec)
+		placement.EnsureControlPlanePlacement(&deploy.Spec.Template.Spec)
 		return nil
 	})
 	return err
@@ -381,9 +381,17 @@ func (r *KubeDashboardReconciler) ensureMetricsServerPlacement(ctx context.Conte
 	if err := r.Get(ctx, client.ObjectKey{Namespace: "kube-system", Name: "metrics-server"}, deploy); err != nil {
 		return err
 	}
-	before := len(deploy.Spec.Template.Spec.Tolerations)
-	placement.EnsureControlPlaneTolerations(&deploy.Spec.Template.Spec)
-	if len(deploy.Spec.Template.Spec.Tolerations) == before {
+	beforeTol := len(deploy.Spec.Template.Spec.Tolerations)
+	beforeSel := ""
+	if deploy.Spec.Template.Spec.NodeSelector != nil {
+		beforeSel = deploy.Spec.Template.Spec.NodeSelector[placement.ControlPlaneLabel]
+	}
+	placement.EnsureControlPlanePlacement(&deploy.Spec.Template.Spec)
+	afterSel := ""
+	if deploy.Spec.Template.Spec.NodeSelector != nil {
+		afterSel = deploy.Spec.Template.Spec.NodeSelector[placement.ControlPlaneLabel]
+	}
+	if len(deploy.Spec.Template.Spec.Tolerations) == beforeTol && beforeSel == afterSel {
 		return nil
 	}
 	return r.Update(ctx, deploy)

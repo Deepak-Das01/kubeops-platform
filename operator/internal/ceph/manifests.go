@@ -8,6 +8,8 @@ import (
 	"io"
 	"strings"
 
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
+
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -137,6 +139,7 @@ func rewriteNestedStrings(v interface{}, from, to string) {
 func applyObjects(ctx context.Context, c client.Client, objs []*unstructured.Unstructured) error {
 	for _, obj := range objs {
 		stampManaged(obj)
+		images.QualifyUnstructuredWorkloads(obj)
 		obj.SetManagedFields(nil)
 		obj.SetResourceVersion("")
 		obj.SetUID("")

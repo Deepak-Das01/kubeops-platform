@@ -19,7 +19,7 @@ import (
 
 const (
 	operatorReportName = "kubeops-virtualization"
-	operatorVersion    = "1.3.0"
+	operatorVersion    = "1.3.2"
 	finalizerName      = "dashboard.ocp/virtualization"
 )
 

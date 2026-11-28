@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.2 — 1.3.2 (FCOS / CRI-O + control-plane placement)
+
+### Fixed / hardened
+- **Fully-qualified images** for all platform workloads (console, Dex, scrapers, metrics-server, Ceph disk probe, kubevirt-manager, addon manifests) so CRI-O on Fedora CoreOS never hits `ImageInspectError` on short names
+- Shared helpers: `images.Qualify`, `QualifyPodSpec`, `QualifyUnstructuredWorkloads` wired through console/OIDC/NFS/monitoring/MetalLB/Ceph/virtualization apply paths
+- **Control-plane placement**: operators, Dex, dashboard, metrics, addon controllers/UIs use `node-role.kubernetes.io/control-plane` nodeSelector + NoSchedule tolerations (workers left for apps / DaemonSets such as MetalLB speaker and virt-handler)
+- MetalLB controller Deployment pinned to controllers; speaker DaemonSet unchanged
+- `install-operators.sh` patches CP placement on Dex / kube-dashboard / scraper / metrics-server after install
+
+### Packaging
+- Operator image tag **`1.3.2`** (`localhost/kubeops-*:1.3.2`)
+- Docs: README, PRODUCT, REDEPLOY updated for v1.3.2
+
 ## main — kubeops operators + OIDC (post v1.3.0)
 
 ### Added

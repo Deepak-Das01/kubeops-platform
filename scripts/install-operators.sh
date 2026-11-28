@@ -45,7 +45,7 @@ if $__interactive; then
 fi
 unset __arg __interactive __installer_args
 
-VERSION="${VERSION:-1.3.0}"
+VERSION="${VERSION:-1.3.2}"
 CONSOLE_NAME="kubeops-console"
 AUTH_NAME="kubeops-authentication"
 ADDON_NS="${ADDON_NS:-kubeops-addon-controller}"
@@ -141,11 +141,11 @@ addon_image_ref() {
   printf 'localhost/%s:%s\n' "${img_name}" "${VERSION}"
 }
 
-# Ensure control-plane NoSchedule tolerations on a Deployment (CP-only / SNO labs).
-ensure_cp_tolerations() {
+# Pin platform Deployments to control-plane nodes (tolerations + nodeSelector).
+ensure_cp_placement() {
   local ns="$1" deploy="$2"
-  kubectl -n "$ns" patch deploy "$deploy" --type=strategic -p '{"spec":{"template":{"spec":{"tolerations":[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists","effect":"NoSchedule"},{"key":"node-role.kubernetes.io/master","operator":"Exists","effect":"NoSchedule"}]}}}}' >/dev/null 2>&1 || \
-    warn "could not patch CP tolerations on ${ns}/${deploy}"
+  kubectl -n "$ns" patch deploy "$deploy" --type=strategic -p '{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","node-role.kubernetes.io/control-plane":""},"tolerations":[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists","effect":"NoSchedule"},{"key":"node-role.kubernetes.io/master","operator":"Exists","effect":"NoSchedule"}]}}}}' >/dev/null 2>&1 || \
+    warn "could not patch CP placement on ${ns}/${deploy}"
 }
 
 load_addon_registry "$ADDON_REGISTRY"
@@ -297,14 +297,14 @@ log "Applying ${CONSOLE_NAME} + ${AUTH_NAME} Deployments"
 kubectl apply -f "$ROOT/operator/config/manager/operators.yaml"
 kubectl -n "$CONSOLE_NS" set image "deploy/${CONSOLE_NAME}" manager="${CONSOLE_IMG}" >/dev/null
 kubectl -n "$AUTH_NS" set image "deploy/${AUTH_NAME}" manager="${AUTH_IMG}" >/dev/null
-ensure_cp_tolerations "$CONSOLE_NS" "$CONSOLE_NAME"
-ensure_cp_tolerations "$AUTH_NS" "$AUTH_NAME"
+ensure_cp_placement "$CONSOLE_NS" "$CONSOLE_NAME"
+ensure_cp_placement "$AUTH_NS" "$AUTH_NAME"
 for ((i = 0; i < ${#ADDON_IDS[@]}; i++)); do
   deploy="${ADDON_DEPLOYS[$i]}"
   img_ref="$(addon_image_ref "${ADDON_IMAGES[$i]}")"
   ns="${ADDON_NAMESPACES[$i]}"
   kubectl -n "$ns" set image "deploy/${deploy}" manager="${img_ref}" >/dev/null
-  ensure_cp_tolerations "$ns" "$deploy"
+  ensure_cp_placement "$ns" "$deploy"
 done
 
 log "Waiting for kubeops operator pods"
@@ -320,6 +320,9 @@ kubectl apply -f "$ROOT/operator/config/samples/operators.yaml"
 if [[ "$INSTALL_OIDC_CR" == "true" ]]; then
   log "Applying ClusterOIDC (Dex + oauth2 client secrets)"
   kubectl apply -f "$OIDC_SAMPLE"
+
+  # Pin Dex (and later dashboard) to controllers as soon as the Deployments exist.
+  ensure_cp_placement "$AUTH_NS" dex || true
 
   log "Waiting for Dex + oauth2-proxy-oidc secret"
   deadline=$((SECONDS + WAIT_TIMEOUT))
@@ -366,6 +369,12 @@ if [[ "$phase" != "Ready" ]]; then
 else
   log "KubeDashboard is Ready (auth=${auth:-unknown})"
 fi
+
+# Pin console/Dex/dashboard/metrics to controllers (operators already keep this via reconcile).
+ensure_cp_placement "$AUTH_NS" dex || true
+ensure_cp_placement "$CONSOLE_NS" kube-dashboard || true
+ensure_cp_placement "$CONSOLE_NS" dashboard-metrics-scraper || true
+ensure_cp_placement kube-system metrics-server || true
 
 if [[ "$AUTH_MODE" == "oidc" ]]; then
   if kubectl -n "$CONSOLE_NS" get cm kube-dashboard-nginx -o jsonpath='{.data.nginx\.conf}' 2>/dev/null | grep -q 'auth_request /oauth2/auth'; then

@@ -8,11 +8,15 @@ import (
 	"io"
 	"strings"
 
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/placement"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -93,6 +97,7 @@ func stampManaged(obj *unstructured.Unstructured) {
 func applyObjects(ctx context.Context, c client.Client, objs []*unstructured.Unstructured) error {
 	for _, obj := range objs {
 		stampManaged(obj)
+		images.QualifyUnstructuredWorkloads(obj)
 		obj.SetManagedFields(nil)
 		obj.SetResourceVersion("")
 		obj.SetUID("")
@@ -268,7 +273,11 @@ func applyReleaseManifest(ctx context.Context, c client.Client, kind, version st
 		return fmt.Errorf("decode %s: %w", kind, err)
 	}
 	relocateObjects(objs, upstreamNSForKind(kind))
-	return applyObjects(ctx, c, objs)
+	if err := applyObjects(ctx, c, objs); err != nil {
+		return err
+	}
+	// Pin control-plane Deployments (operators/UI). DaemonSets like virt-handler stay node-wide.
+	return ensureVirtualizationCPDeployments(ctx, c)
 }
 
 func applyUIManifest(ctx context.Context, c client.Client) error {
@@ -280,7 +289,63 @@ func applyUIManifest(ctx context.Context, c client.Client) error {
 	if err != nil {
 		return fmt.Errorf("decode UI: %w", err)
 	}
-	return applyObjects(ctx, c, objs)
+	if err := applyObjects(ctx, c, objs); err != nil {
+		return err
+	}
+	return ensureVirtualizationCPDeployments(ctx, c)
+}
+
+// ensureVirtualizationCPDeployments pins management Deployments to controllers
+// and forces fully-qualified images (CRI-O rejects short names on FCOS).
+func ensureVirtualizationCPDeployments(ctx context.Context, c client.Client) error {
+	for _, name := range []string{"virt-operator", "cdi-operator", "kubevirt-manager"} {
+		d := &appsv1.Deployment{}
+		if err := c.Get(ctx, types.NamespacedName{Namespace: installNamespace, Name: name}, d); err != nil {
+			if apierrors.IsNotFound(err) {
+				continue
+			}
+			return fmt.Errorf("get %s: %w", name, err)
+		}
+		changed := false
+		beforeTol := len(d.Spec.Template.Spec.Tolerations)
+		beforeSel := ""
+		if d.Spec.Template.Spec.NodeSelector != nil {
+			beforeSel = d.Spec.Template.Spec.NodeSelector[placement.ControlPlaneLabel]
+		}
+		placement.EnsureControlPlanePlacement(&d.Spec.Template.Spec)
+		afterSel := ""
+		if d.Spec.Template.Spec.NodeSelector != nil {
+			afterSel = d.Spec.Template.Spec.NodeSelector[placement.ControlPlaneLabel]
+		}
+		if len(d.Spec.Template.Spec.Tolerations) != beforeTol || beforeSel != afterSel {
+			changed = true
+		}
+		beforeImgs := make([]string, len(d.Spec.Template.Spec.Containers)+len(d.Spec.Template.Spec.InitContainers))
+		for i, c := range d.Spec.Template.Spec.Containers {
+			beforeImgs[i] = c.Image
+		}
+		for i, c := range d.Spec.Template.Spec.InitContainers {
+			beforeImgs[len(d.Spec.Template.Spec.Containers)+i] = c.Image
+		}
+		images.QualifyPodSpec(&d.Spec.Template.Spec)
+		for i, c := range d.Spec.Template.Spec.Containers {
+			if c.Image != beforeImgs[i] {
+				changed = true
+			}
+		}
+		for i, c := range d.Spec.Template.Spec.InitContainers {
+			if c.Image != beforeImgs[len(d.Spec.Template.Spec.Containers)+i] {
+				changed = true
+			}
+		}
+		if !changed {
+			continue
+		}
+		if err := c.Update(ctx, d); err != nil {
+			return fmt.Errorf("update %s placement: %w", name, err)
+		}
+	}
+	return nil
 }
 
 func deleteUIManifest(ctx context.Context, c client.Client) error {

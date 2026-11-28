@@ -2,7 +2,7 @@
 
 Themed Kubernetes console based on Dashboard v2.7.0, managed by **`kubeops-*` operators**, with Dex OIDC login by default.
 
-[![Release](https://img.shields.io/badge/release-v1.3.0-0B5FFF?style=flat-square)](https://github.com/Deepak-Das01/kubeops-platform/releases/tag/v1.3.0)
+[![Release](https://img.shields.io/badge/release-v1.3.2-0B5FFF?style=flat-square)](https://github.com/Deepak-Das01/kubeops-platform/releases/tag/v1.3.2)
 [![Upstream Dashboard](https://img.shields.io/badge/Kubernetes%20Dashboard-v2.7.0-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](https://github.com/kubernetes/dashboard/releases/tag/v2.7.0)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-1.34%20lab--tested-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](#prerequisites)
 [![NGINX](https://img.shields.io/badge/NGINX-1.27--alpine-009639?style=flat-square&logo=nginx&logoColor=white)](deploy/kube-dashboard/deployment.yaml)
@@ -15,12 +15,12 @@ Themed Kubernetes console based on Dashboard v2.7.0, managed by **`kubeops-*` op
 | Item | Value |
 |------|--------|
 | Product | Kube Dashboard |
-| Release | **v1.3.0** (stable packaging) + **kubeops operators** on `main` |
-| Version | **1.3.0** |
+| Release | **v1.3.2** (FCOS/CRI-O + CP placement) |
+| Version | **1.3.2** |
 | Upstream Dashboard | `docker.io/kubernetesui/dashboard:v2.7.0` |
 | Metrics scraper | `docker.io/kubernetesui/metrics-scraper:v1.0.8` |
 | Console image (proxy) | `docker.io/library/nginx:1.27-alpine` |
-| Operator images | `localhost/kubeops-*:1.3.0` (airgap / CRI-O on FCOS) |
+| Operator images | `localhost/kubeops-*:1.3.2` (airgap / CRI-O on FCOS) |
 | Auth (default) | **OIDC via Dex** (`kubeadmin`) |
 | Default HTTPS NodePort | **30443** |
 | Default HTTP NodePort | **30080** (redirects to HTTPS) |
@@ -40,7 +40,7 @@ Themed Kubernetes console based on Dashboard v2.7.0, managed by **`kubeops-*` op
 
 Requires: `kubectl`, `go`, `python3`, and **`podman` (CRI-O / Fedora CoreOS) or `ctr` (containerd)**, plus cluster-admin kubeconfig.
 
-> **Fedora CoreOS / CRI-O:** use fully-qualified image refs (never short names like `nginx:…` — CRI-O cannot prompt for short-name aliases without a TTY). Platform workloads always tolerate `node-role.kubernetes.io/control-plane` for CP-only labs. Prefers `podman load`/`podman pull` when `ctr` is absent.
+> **Fedora CoreOS / CRI-O:** use fully-qualified image refs (never short names like `nginx:…` — CRI-O cannot prompt for short-name aliases without a TTY). Platform Deployments (operators, Dex, dashboard, metrics, addon controllers/UIs) are pinned to control-plane nodes via `nodeSelector` + NoSchedule tolerations — workers stay free for apps/DaemonSets. Prefers `podman load`/`podman pull` when `ctr` is absent.
 
 ```bash
 git clone https://github.com/Deepak-Das01/kubeops-platform.git
@@ -223,9 +223,9 @@ Operators often want a clearer, more modern cluster UI while keeping familiar Da
 
 ## Screenshots
 
-Screenshots of the live **v1.3.0** Kube Dashboard interface should live under `docs/screenshots/` and be linked with relative Markdown paths.
+Screenshots of the live **v1.3.2** Kube Dashboard interface should live under `docs/screenshots/` and be linked with relative Markdown paths.
 
-> **Documentation note:** PNG assets are not yet committed in this repository. Capture them from a running v1.3.0 deployment (hard-refresh the browser first) and save the following filenames before linking them in this section:
+> **Documentation note:** PNG assets are not yet committed in this repository. Capture them from a running v1.3.2 deployment (hard-refresh the browser first) and save the following filenames before linking them in this section:
 
 | Suggested file | Subject |
 |----------------|---------|
@@ -410,8 +410,8 @@ flowchart LR
   - `docker.io/kubernetesui/metrics-scraper:v1.0.8`
   - `docker.io/library/nginx:1.27-alpine`
   - `ghcr.io/dexidp/dex:v2.41.1`, `quay.io/oauth2-proxy/oauth2-proxy:v7.7.1`
-  - `localhost/kubeops-*:1.3.0` (operators) plus any **addon** images you Deploy from Addons
-  - On CP-only clusters, platform pods tolerate `node-role.kubernetes.io/control-plane`
+  - `localhost/kubeops-*:1.3.2` (operators) plus any **addon** images you Deploy from Addons
+  - Platform pods (addons / Dex / dashboards) schedule only on controllers (`node-role.kubernetes.io/control-plane` nodeSelector + tolerations)
 - `openssl` (TLS secret helpers), `bash`, `git`, and a modern browser
 - Swap disabled on nodes (kubeadm requirement)
 
@@ -798,7 +798,7 @@ Then hard-refresh the browser (CSS is served with `Cache-Control: no-cache`, but
 | NGINX config | `deploy/kube-dashboard/nginx.conf` | ConfigMap `kube-dashboard-nginx` |
 | Proxy CPU/memory | requests `20m`/`32Mi`, limits `200m`/`128Mi` | `deploy/kube-dashboard/deployment.yaml` |
 | Login helper SA | `dashboard-admin` | `deploy/rbac/dashboard-admin.yaml` |
-| Product labels | `app.kubernetes.io/version: "1.3.0"`, `dashboard.ocp/release: v1.3.0` | kube-dashboard + RBAC manifests |
+| Product labels | `app.kubernetes.io/version: "1.3.2"`, `dashboard.ocp/release: v1.3.2` | kube-dashboard + RBAC manifests |
 
 This repository does **not** ship a Helm chart or invented values files.
 
@@ -1000,13 +1000,13 @@ No delivery dates are promised.
 - Tags / releases: [github.com/Deepak-Das01/kubeops-platform/tags](https://github.com/Deepak-Das01/kubeops-platform/tags)
 - Detailed notes: [`CHANGELOG.md`](CHANGELOG.md)
 
-### v1.3.0 highlights
+### v1.3.2 highlights
 
-Stable single-pod **kube-dashboard** console (NGINX + Dashboard sidecar), themed UI, metrics-server packaging, and offline image helpers. No separate upstream dashboard or glass proxy Deployment.
+Fedora CoreOS / CRI-O hardening: **fully-qualified images** platform-wide (no short-name `ImageInspectError`), and **control-plane placement** for operators / Dex / dashboards / addon controllers & management UIs. Operator tag **`localhost/kubeops-*:1.3.2`**.
 
-**On `main` beyond the v1.3.0 tag:** kubeops Operators/Addons UI, interactive `kubeops-installer.sh`, NFS provisioner addon, Virtualization stack (KubeVirt/CDI + embedded kubevirt-manager), Monitoring stack (Prometheus/Grafana/Alertmanager + embedded Grafana with kubeops palette), Ceph addon (Rook + RBD/CephFS + embedded mgr dashboard), and MetalLB addon (L2 LoadBalancer pools via Addons).
+Includes everything from **v1.3.0** plus kubeops Operators/Addons UI, interactive `kubeops-installer.sh`, NFS, Virtualization (KubeVirt/CDI + kubevirt-manager), Monitoring, Ceph (Rook), and MetalLB (L2).
 
-Prior verified tags: `v1.2.1`, `v1.2.0`, `v1.1.0`, `v1.0.0`.
+Prior verified tags: `v1.3.0`, `v1.2.1`, `v1.2.0`, `v1.1.0`, `v1.0.0`.
 
 ---
 

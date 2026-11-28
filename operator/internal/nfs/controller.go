@@ -7,6 +7,7 @@ import (
 	"time"
 
 	dashboardv1alpha1 "github.com/Deepak-Das01/kubeops-platform/operator/api/v1alpha1"
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
 	"github.com/Deepak-Das01/kubeops-platform/operator/internal/placement"
 	opstatus "github.com/Deepak-Das01/kubeops-platform/operator/internal/status"
 
@@ -26,7 +27,7 @@ import (
 
 const (
 	operatorReportName = "kubeops-nfs"
-	operatorVersion    = "1.3.0"
+	operatorVersion    = "1.3.2"
 	finalizerName      = "dashboard.ocp/nfs-provisioner"
 	provisionerName    = "cluster.local/nfs-subdir-external-provisioner"
 	provisionerImage   = "registry.k8s.io/sig-storage/nfs-subdir-external-provisioner:v4.0.2"
@@ -269,7 +270,8 @@ func (r *NFSProvisionerReconciler) ensureDeployment(ctx context.Context, ns, rel
 				NFS: &corev1.NFSVolumeSource{Server: server, Path: path},
 			},
 		}}
-		placement.EnsureControlPlaneTolerations(&d.Spec.Template.Spec)
+		images.QualifyPodSpec(&d.Spec.Template.Spec)
+		placement.EnsureControlPlanePlacement(&d.Spec.Template.Spec)
 	}
 
 	var lastErr error

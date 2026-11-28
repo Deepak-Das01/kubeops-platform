@@ -7,7 +7,7 @@ import (
 
 const (
 	defaultNamespace      = "kubeops-console"
-	defaultVersion        = "1.3.0"
+	defaultVersion        = "1.3.2"
 	defaultHTTPSNodePort  = int32(30443)
 	defaultHTTPNodePort   = int32(30080)
 	defaultProxyImage     = "docker.io/library/nginx:1.27-alpine"

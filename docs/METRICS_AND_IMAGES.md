@@ -2,6 +2,8 @@
 
 This packaging installs **metrics-server v0.7.2** together with Kube Dashboard so workload charts and `kubectl top` can work out of the box.
 
+**v1.3.2+:** all image refs must be fully qualified for CRI-O/FCOS (e.g. `docker.io/library/nginx:…`, never `nginx:…`). Operator install packs `localhost/kubeops-*:1.3.2`. Platform Deployments (including metrics-server) pin to control-plane nodes.
+
 ## What gets installed
 
 | Component | Source in repo |

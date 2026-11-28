@@ -7,7 +7,7 @@ metadata:
   name: kubeops-console
 spec:
   component: console
-  version: "1.3.0"
+  version: "1.3.2"
 ---
 apiVersion: dashboard.ocp/v1alpha1
 kind: Operator
@@ -15,7 +15,7 @@ metadata:
   name: kubeops-authentication
 spec:
   component: oidc
-  version: "1.3.0"
+  version: "1.3.2"
 ---
 apiVersion: dashboard.ocp/v1alpha1
 kind: Operator
@@ -23,7 +23,7 @@ metadata:
   name: kubeops-nfs
 spec:
   component: nfs
-  version: "1.3.0"
+  version: "1.3.2"
 ---
 apiVersion: dashboard.ocp/v1alpha1
 kind: Operator
@@ -31,7 +31,7 @@ metadata:
   name: kubeops-virtualization
 spec:
   component: virtualization
-  version: "1.3.0"
+  version: "1.3.2"
 ---
 apiVersion: dashboard.ocp/v1alpha1
 kind: Operator
@@ -39,7 +39,7 @@ metadata:
   name: kubeops-monitoring
 spec:
   component: monitoring
-  version: "1.3.0"
+  version: "1.3.2"
 ---
 apiVersion: dashboard.ocp/v1alpha1
 kind: Operator
@@ -47,7 +47,7 @@ metadata:
   name: kubeops-ceph
 spec:
   component: ceph
-  version: "1.3.0"
+  version: "1.3.2"
 ---
 apiVersion: dashboard.ocp/v1alpha1
 kind: Operator
@@ -55,4 +55,4 @@ metadata:
   name: kubeops-metallb
 spec:
   component: metallb
-  version: "1.3.0"
+  version: "1.3.2"

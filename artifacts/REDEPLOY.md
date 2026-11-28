@@ -1,23 +1,53 @@
-# KubeOps operators — redeploy (v1.3.0)
+# KubeOps operators — redeploy (v1.3.2)
 
-Packed 2026-11-23T08:05:48Z
+Packed after FCOS/CRI-O image qualification + control-plane placement fixes.
 
 ## Artifacts
-- artifacts/images/kubeops-console-1.3.0-amd64.tar
-- artifacts/images/kubeops-authentication-1.3.0-amd64.tar
-- artifacts/images/kubeops-nfs-1.3.0-amd64.tar
-- artifacts/images/kubeops-virtualization-1.3.0-amd64.tar
-- artifacts/images/kubeops-monitoring-1.3.0-amd64.tar
-- artifacts/images/kubeops-ceph-1.3.0-amd64.tar
 
-## Highlights (ceph)
-- Hardened disk wipe (blueStore zap + fresh wipe per uninstall)
-- Multi-node parallel disk discovery (filters nbd/loop/zero-size)
-- Storage-node taint + auto Ceph/CSI tolerations checkbox
-- nginx resolver uses CoreDNS ClusterIP (survives reboot)
+```text
+artifacts/images/kubeops-console-1.3.2-amd64.tar
+artifacts/images/kubeops-authentication-1.3.2-amd64.tar
+artifacts/images/kubeops-nfs-1.3.2-amd64.tar
+artifacts/images/kubeops-virtualization-1.3.2-amd64.tar
+artifacts/images/kubeops-monitoring-1.3.2-amd64.tar
+artifacts/images/kubeops-ceph-1.3.2-amd64.tar
+artifacts/images/kubeops-metallb-1.3.2-amd64.tar
+```
+
+(Archives are gitignored; produce them with the pack steps below.)
+
+## Highlights (v1.3.2)
+
+- Fully-qualified images platform-wide (`images.Qualify*`) for CRI-O / FCOS
+- Control-plane `nodeSelector` + tolerations for operators, Dex, dashboard, metrics, addon controllers/UIs
+- MetalLB controller on CP; speakers remain DaemonSet-wide
+
+## Pack (maintainer)
+
+```bash
+cd /root/kubeops-platform/operator   # or repo root operator/
+VERSION=1.3.2
+mkdir -p ../artifacts/images bin
+for name_pkg in \
+  kubeops-console:console \
+  kubeops-authentication:oidc \
+  kubeops-nfs:nfs \
+  kubeops-monitoring:monitoring \
+  kubeops-ceph:ceph \
+  kubeops-virtualization:virtualization \
+  kubeops-metallb:metallb
+ do
+  name=${name_pkg%%:*}; pkg=${name_pkg##*:}
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o "bin/${name}" "./cmd/${pkg}"
+  python3 ../scripts/pack-static-image.py "bin/${name}" "localhost/${name}:${VERSION}" \
+    "../artifacts/images/${name}-${VERSION}-amd64.tar" --entrypoint /manager
+done
+```
 
 ## Redeploy
+
 ```bash
-cd /root/kubeops-platform
-LOAD_IMAGES=false BUILD_OPERATORS=false PACK_IMAGES=false ./scripts/install-operators.sh
+cd /path/to/kubeops-platform
+# After loading tars onto every control-plane node (podman load / ctr import):
+VERSION=1.3.2 LOAD_IMAGES=false BUILD_OPERATORS=false PACK_IMAGES=false ./scripts/install-operators.sh
 ```

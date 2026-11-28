@@ -23,7 +23,7 @@ func Qualify(ref string) string {
 		// org/name:tag → docker.io/org/name:tag
 		return "docker.io/" + ref
 	}
-	// bare name:tag (e.g. nginx:1.27-alpine, kubeops-console:1.3.0)
+	// bare name:tag (e.g. nginx:1.27-alpine, kubeops-console:1.3.2)
 	name := ref
 	if i := strings.LastIndexByte(ref, ':'); i > 0 {
 		name = ref[:i]

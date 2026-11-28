@@ -23,7 +23,7 @@ spec:
       serviceAccountName: kubeops-metallb-controller
       containers:
         - name: manager
-          image: localhost/kubeops-metallb:1.3.0
+          image: localhost/kubeops-metallb:1.3.2
           imagePullPolicy: IfNotPresent
           args:
             - --leader-elect=false
@@ -72,3 +72,4 @@ spec:
           effect: NoSchedule
       nodeSelector:
         kubernetes.io/os: linux
+        node-role.kubernetes.io/control-plane: ""

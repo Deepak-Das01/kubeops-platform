@@ -214,7 +214,8 @@ spec:
             runAsGroup: 2001
       serviceAccountName: kubernetes-dashboard
       nodeSelector:
-        "kubernetes.io/os": linux
+        kubernetes.io/os: linux
+        node-role.kubernetes.io/control-plane: ""
       # Always tolerate control-plane (CP-only / SNO labs).
       tolerations:
         - key: node-role.kubernetes.io/control-plane

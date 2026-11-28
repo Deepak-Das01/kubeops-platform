@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
 	"github.com/Deepak-Das01/kubeops-platform/operator/internal/placement"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -20,8 +21,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-func withCPTolerations(d *appsv1.Deployment) *appsv1.Deployment {
-	placement.EnsureControlPlaneTolerations(&d.Spec.Template.Spec)
+func withCPPlacement(d *appsv1.Deployment) *appsv1.Deployment {
+	images.QualifyPodSpec(&d.Spec.Template.Spec)
+	placement.EnsureControlPlanePlacement(&d.Spec.Template.Spec)
 	return d
 }
 
@@ -369,7 +371,7 @@ func prometheusDeploy(opt stackOpts, usePVC bool, cfgHash string) *appsv1.Deploy
 	} else {
 		vols = append(vols, corev1.Volume{Name: "data", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
 	}
-	return withCPTolerations(&appsv1.Deployment{
+	return withCPPlacement(&appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Name: "prometheus", Namespace: opt.Namespace, Labels: labels("prometheus")},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: int32ptr(1),
@@ -445,7 +447,7 @@ func alertmanagerDeploy(opt stackOpts) *appsv1.Deployment {
 			},
 		},
 	}
-	return withCPTolerations(d)
+	return withCPPlacement(d)
 }
 
 func grafanaDeploy(opt stackOpts, usePVC bool, dashHash string) *appsv1.Deployment {
@@ -521,11 +523,11 @@ func grafanaDeploy(opt stackOpts, usePVC bool, dashHash string) *appsv1.Deployme
 			},
 		},
 	}
-	return withCPTolerations(d)
+	return withCPPlacement(d)
 }
 
 func ksmDeploy(opt stackOpts) *appsv1.Deployment {
-	return withCPTolerations(&appsv1.Deployment{
+	return withCPPlacement(&appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Name: "kube-state-metrics", Namespace: opt.Namespace, Labels: labels("kube-state-metrics")},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: int32ptr(1),

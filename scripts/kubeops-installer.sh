@@ -19,7 +19,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="${VERSION:-$(tr -d '[:space:]' <"$ROOT/VERSION" 2>/dev/null || echo 1.3.0)}"
+VERSION="${VERSION:-$(tr -d '[:space:]' <"$ROOT/VERSION" 2>/dev/null || echo 1.3.2)}"
 INSTALL_DIR="${KUBEOPS_INSTALL_DIR:-$ROOT/kubeops-installer}"
 AUTH_MODE="${AUTH_MODE:-oidc}"
 LOAD_IMAGES="${LOAD_IMAGES:-true}"

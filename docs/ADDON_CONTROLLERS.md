@@ -4,6 +4,11 @@ Addon reconcile controllers live in a shared namespace and **all ship with**
 `scripts/install-operators.sh`. Users install/uninstall **addon workloads** from
 the console Addons page (create/delete CRs) — they do not install controllers.
 
+**v1.3.2:** controller Deployments and management UIs (Grafana, kubevirt-manager,
+MetalLB controller, NFS provisioner, …) are pinned to **control-plane** nodes and
+use **fully-qualified images** for CRI-O/FCOS. Node-local DaemonSets (MetalLB
+speaker, virt-handler, CSI/node exporters) still run where the workload needs them.
+
 ## Layout
 
 | Piece | Name | Namespace |

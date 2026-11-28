@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/images"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -174,6 +175,7 @@ func managedLabelOK(existing *unstructured.Unstructured) bool {
 func applyObjects(ctx context.Context, c client.Client, objs []*unstructured.Unstructured) error {
 	for _, obj := range objs {
 		stampManaged(obj)
+		images.QualifyUnstructuredWorkloads(obj)
 		obj.SetManagedFields(nil)
 		obj.SetResourceVersion("")
 		obj.SetUID("")

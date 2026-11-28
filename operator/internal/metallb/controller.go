@@ -7,6 +7,7 @@ import (
 	"time"
 
 	dashboardv1alpha1 "github.com/Deepak-Das01/kubeops-platform/operator/api/v1alpha1"
+	"github.com/Deepak-Das01/kubeops-platform/operator/internal/placement"
 	opstatus "github.com/Deepak-Das01/kubeops-platform/operator/internal/status"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -21,7 +22,7 @@ import (
 
 const (
 	operatorReportName = "kubeops-metallb"
-	operatorVersion    = "1.3.0"
+	operatorVersion    = "1.3.2"
 	finalizerName      = "dashboard.ocp/metallb"
 )
 
@@ -90,6 +91,7 @@ func (r *MetalLBReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	if alreadyReady {
 		ready, msg := r.workloadsReady(ctx, ns)
 		if ready {
+			_ = ensureMetalLBControllerPlacement(ctx, r.Client, ns)
 			if err := ensureIPAddressPool(ctx, r.Client, ns, poolName, addresses); err != nil {
 				return r.fail(ctx, cr, ns, poolName, addresses, fmt.Errorf("IPAddressPool: %w", err))
 			}
@@ -106,6 +108,9 @@ func (r *MetalLBReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	}
 
 	if err := applyMetalLBNative(ctx, r.Client, ns); err != nil {
+		return r.fail(ctx, cr, ns, poolName, addresses, err)
+	}
+	if err := ensureMetalLBControllerPlacement(ctx, r.Client, ns); err != nil {
 		return r.fail(ctx, cr, ns, poolName, addresses, err)
 	}
 
@@ -198,6 +203,35 @@ func (r *MetalLBReconciler) patchStatus(ctx context.Context, cr *dashboardv1alph
 		return lastErr
 	}
 	return fmt.Errorf("status update retries exhausted")
+}
+
+// ensureMetalLBControllerPlacement pins the MetalLB controller Deployment to
+// control-plane nodes. Speakers stay DaemonSet-wide for L2 advertising.
+func ensureMetalLBControllerPlacement(ctx context.Context, c client.Client, ns string) error {
+	d := &appsv1.Deployment{}
+	if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: "controller"}, d); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("get metallb controller: %w", err)
+	}
+	beforeTol := len(d.Spec.Template.Spec.Tolerations)
+	beforeSel := ""
+	if d.Spec.Template.Spec.NodeSelector != nil {
+		beforeSel = d.Spec.Template.Spec.NodeSelector[placement.ControlPlaneLabel]
+	}
+	placement.EnsureControlPlanePlacement(&d.Spec.Template.Spec)
+	afterSel := ""
+	if d.Spec.Template.Spec.NodeSelector != nil {
+		afterSel = d.Spec.Template.Spec.NodeSelector[placement.ControlPlaneLabel]
+	}
+	if len(d.Spec.Template.Spec.Tolerations) == beforeTol && beforeSel == afterSel {
+		return nil
+	}
+	if err := c.Update(ctx, d); err != nil {
+		return fmt.Errorf("update metallb controller placement: %w", err)
+	}
+	return nil
 }
 
 func (r *MetalLBReconciler) workloadsReady(ctx context.Context, ns string) (bool, string) {
